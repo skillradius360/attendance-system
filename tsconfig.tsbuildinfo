@@ -1,0 +1,1 @@
+{"root":["./src/http/app.ts","./src/http/index.ts","./src/http/db/db.ts","./src/http/middleware/middleware.ts","./src/http/models/user.models.attendance.ts","./src/http/models/user.models.class.ts","./src/http/models/user.models.student.ts","./src/http/routes/auth.ts","./src/http/routes/ws.operations.ts","./src/types/express.d.ts","./src/ws/ws.createroom.ts"],"version":"5.9.2"}
