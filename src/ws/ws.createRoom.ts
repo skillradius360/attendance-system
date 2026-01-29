@@ -1,9 +1,12 @@
 import WebSocket, { WebSocketServer } from "ws"
 import { type Request, type Response } from "express"
-import { userModel } from "../http/models/user.models.student.js"
 import { type bodySchemaX } from "../http/routes/auth.js"
 import jwt from "jsonwebtoken"
-import { z as zod } from "zod"
+import z, { z as zod } from "zod"
+import { attendanceModel } from "../http/models/user.models.attendance.js"
+import ObjectId, { Types } from "mongoose"
+import { classModel } from "../http/models/user.models.class.js"
+import mongoose from "mongoose"
 
 
 
@@ -31,12 +34,28 @@ export async function createSession(req: Request, res: Response) {
     })
 }
 
+const socketData = z.object({
+    event: z.string(),
+    role: z.string(),
+    roomId:z.string(),
+    userId:z.string().optional()
+
+})
+type socketDataType = z.infer<typeof socketData>
+
+
 export async function createClass(wss: WebSocketServer) {
 
     wss.on('connection', function connection(ws, request) {
         ws.on('error', console.error);
         ws.on('message', async function message(data: string) {
-            const message = JSON.parse(data)
+            const message =  await JSON.parse(data)
+
+
+        if (!mongoose.Types.ObjectId.isValid(message.roomId) ||  !mongoose.Types.ObjectId.isValid(message.classId)||  !mongoose.Types.ObjectId.isValid(message.userId)) {
+        ws.send(JSON.stringify({ code: 400, msg: "Invalid classId" }))
+        return
+        }
 
 
             if (!request.url) {
@@ -52,7 +71,8 @@ export async function createClass(wss: WebSocketServer) {
             console.log(parsedData)
 
 
-            //  ****************mark attendance
+            //  ****************mark attendance*********************************
+
             if (message.event == "mark_attendance" && parsedData.role == 'teacher') {
                 if (!totalUsers[message?.roomId]) {
                     ws.send(JSON.stringify({
@@ -83,7 +103,42 @@ export async function createClass(wss: WebSocketServer) {
                         }
 
                     })
+                    await markAttendance()
 
+
+
+                }
+
+
+                async function markAttendance() {
+                    const res = await attendanceModel.create({
+                        classId: new Types.ObjectId(message?.roomId),
+                        studentId: new Types.ObjectId(message.userId),
+                        status: "present"
+                    })
+                    if (!res) {
+                        throw new Error("cant persist attendance")
+                    }
+                }
+
+
+                async function persistAttendance() {
+
+                    const stdArr: Types.ObjectId[] = []
+                    totalUsers[message.roomId]?.forEach((e) => {
+                        if (e.uid && e.status == true) {
+
+                            stdArr.push(new Types.ObjectId(e.uid))
+                        }
+                    })
+                    const res = await classModel.create({
+                        className: message?.roomId,
+                        teacherId: parsedData.userId,
+                        studentIds: stdArr
+                    })
+                    if (!res) {
+                        throw new Error("cant persist attendance")
+                    }
                 }
             }
 
